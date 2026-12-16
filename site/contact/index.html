@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contact | MindMetric</title>
+<meta name="description" content="Send a message to MindMetric. The form posts to the server and shows whether it was accepted.">
+<link rel="canonical" href="https://mindmetric.app/contact/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MindMetric">
+<meta property="og:title" content="Contact | MindMetric">
+<meta property="og:description" content="Send a message to MindMetric. The form posts to the server and shows whether it was accepted.">
+<meta property="og:url" content="https://mindmetric.app/contact/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Contact | MindMetric">
+<meta name="twitter:description" content="Send a message to MindMetric. The form posts to the server and shows whether it was accepted.">
+<meta name="theme-color" content="#3d5af1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/outfit-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/styles.css">
+
+</head>
+<body>
+<nav>
+  <a class="nav-logo" href="/">Mind<span>Metric</span></a>
+  <div class="nav-pill">Online IQ estimate</div>
+  <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav-links"><span></span><span></span><span></span></button>
+  <div class="nav-links" id="nav-links">
+      <a class="nav-link" href="/">Home</a>
+      <a class="nav-link" href="/about/">About</a>
+      <a class="nav-link" href="/how-it-works/">How It Works</a>
+      <a class="nav-link" href="/faq/">FAQ</a>
+      <a class="nav-link" href="/blog/">Blog</a>
+      <a class="nav-link active" href="/contact/">Contact</a>
+      <a class="nav-link" href="/world-map/">IQ World Map</a>
+  </div>
+</nav>
+<main class="page prose">
+    <p class="section-label">Get in touch</p>
+    <h1>Contact us</h1>
+    <p>Questions about a quiz or a payment go through this form. You will see a confirmation only after the server accepts it.</p>
+    <form class="form" id="contact-form">
+      <label class="hp" for="website">Company</label>
+      <input class="hp" id="website" name="website" tabindex="-1" autocomplete="off">
+      <div>
+        <label for="name">Your name</label>
+        <input id="name" name="name" required autocomplete="name" maxlength="120">
+      </div>
+      <div>
+        <label for="email">Email address</label>
+        <input id="email" name="email" type="email" required autocomplete="email">
+      </div>
+      <div>
+        <label for="message">Message</label>
+        <textarea id="message" name="message" rows="5" required maxlength="4000"></textarea>
+      </div>
+      <button type="submit">Send message →</button>
+      <p id="contact-status" class="form-status" role="status"></p>
+    </form>
+  </main>
+<footer>
+  <p>© <span id="copyright-year">2026</span> MindMetric · <a href="/privacy/">Privacy Policy</a> · <a href="/terms/">Terms of Service</a></p>
+  <p class="imprint">
+    <!-- TODO(owner): replace the two lines below with the operator's legal name and postal address. -->
+    <strong>TODO:</strong> Operator legal name<br>
+    <strong>TODO:</strong> Operator postal address
+  </p>
+  <small class="fine">MindMetric is an online estimate for education and entertainment. It is not a clinical, educational, or employment IQ test, and it does not indicate eligibility for any society or program.</small>
+</footer>
+<script src="/js/site.js" defer></script>
+<script src="/js/config.js" defer></script>
+<script src="/js/contact.js" defer></script>
+</body>
+</html>

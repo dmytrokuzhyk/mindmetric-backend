@@ -1,198 +1,138 @@
-# MindMetric Backend
+# MindMetric
 
-Express + Stripe backend for the MindMetric IQ Test platform.
+Online IQ quiz at [mindmetric.app](https://mindmetric.app). The browser is a static site in `site/`. Scores, the answer key, and both forms are handled by the Express app in `src/server.js`, which is what runs on Railway at `https://mindmetric.up.railway.app`.
 
----
+The number is a fixed lookup from percent correct. It is an online estimate, not a clinical IQ score.
 
-## Project Structure
+## Layout
 
 ```
-mindmetric-backend/
-├── src/
-│   └── server.js        # Main Express server
-├── .env                 # Your secret keys (never commit this)
-├── .env.example         # Template for env vars
-├── .gitignore
-└── package.json
+site/                 static site (Netlify publish directory)
+  index.html          home page and quiz
+  about/  faq/  blog/  contact/  how-it-works/  world-map/  privacy/  terms/
+  css/  js/  fonts/  vendor/
+  robots.txt  sitemap.xml  favicon.svg
+src/server.js         API + static files for local running
+src/questions.js      question banks and answer keys (server only)
+src/scoring.js        fixed lookup table
+src/leads.js          Mailchimp and webhook delivery
+netlify.toml          publish directory and route redirects
 ```
 
----
+`iq-test.html` was an older page. The live Netlify file was snapshotted into `site/index.html` and then rebuilt. `server.js` at the repo root was a duplicate of `src/server.js` and has been removed. Start the app with `npm start` (`node src/server.js`).
 
-## Step 1 — Get Your Stripe Keys
-
-1. Go to [https://dashboard.stripe.com](https://dashboard.stripe.com) and create a free account
-2. In the dashboard, click **Developers → API Keys**
-3. Copy your **Secret key** (starts with `sk_test_...` for testing)
-4. Paste it into your `.env` file:
-   ```
-   STRIPE_SECRET_KEY=sk_test_YOUR_KEY_HERE
-   ```
-
-> ✅ Use `sk_test_` keys while testing — no real money is charged.
-> When ready to go live, swap in your `sk_live_` key.
-
----
-
-## Step 2 — Run Locally
+## Run locally
 
 ```bash
-# Install dependencies
 npm install
-
-# Start the dev server (auto-restarts on changes)
-npm run dev
-
-# Or start normally
+cp .env.example .env   # optional until you take a payment or send a form
 npm start
 ```
 
-Server runs at: `http://localhost:3001`
+Open http://localhost:3001 . On localhost the pages call that same server. On any other host they call `apiBase` in `site/js/config.js`, which is `https://mindmetric.up.railway.app`.
 
-Test it with:
 ```bash
-curl http://localhost:3001/
-# → {"status":"MindMetric backend is running ✅"}
+npm test
+curl http://localhost:3001/api/health
+curl -H 'Accept: text/html' http://localhost:3001/
 ```
 
----
+`GET /` still returns the JSON health body for clients that do not ask for HTML, so a Railway health check that uses curl keeps working. Browsers receive the site.
 
-## Step 3 — Deploy to Railway
+## API
 
-1. **Create a GitHub repo** and push this folder to it:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit"
-   git remote add origin https://github.com/YOUR_USERNAME/mindmetric-backend.git
-   git push -u origin main
-   ```
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health JSON |
+| GET | `/api/questions?tier=quick\|professional\|elite` | Questions without answers |
+| POST | `/api/score` | `{ tier, answers: [{ id, choice }] }` → fixed estimate |
+| POST | `/api/check-answer` | `{ id, choice }` → used only if the reveal switch is on |
+| POST | `/api/leads` | `{ kind: "results" \| "contact", ... }` |
+| POST | `/create-payment-intent` | `{ testType: "professional" \| "elite" }` |
+| GET | `/verify-payment?paymentIntentId=pi_…` | Payment check |
+| POST | `/webhook` | Stripe webhook |
 
-2. **Go to [railway.app](https://railway.app)** and sign in with GitHub
+Prices: Professional $3 (300 cents), Elite $5 (500 cents). Quick Screen is free and does not create a payment.
 
-3. Click **New Project → Deploy from GitHub repo** and select your repo
+### Scoring
 
-4. Railway will auto-detect Node.js and deploy it. Once done, you'll get a URL like:
-   ```
-   https://mindmetric-backend.up.railway.app
-   ```
+Each tier serves the first 10, 20, or 25 questions from its bank, in the original order. There is no shuffle and no random addition.
 
-5. **Add your environment variables** in Railway:
-   - Go to your project → **Variables** tab
-   - Add each variable from your `.env` file:
-     - `STRIPE_SECRET_KEY` = your Stripe secret key
-     - `STRIPE_WEBHOOK_SECRET` = (see Step 4)
-     - `FRONTEND_URL` = your frontend URL (or `*` to allow all)
+| Percent correct | Estimate |
+|---|---|
+| 96–100 | 145, Very high |
+| 90–95 | 135, High |
+| 80–89 | 125, Above average |
+| 70–79 | 115, Above average |
+| 55–69 | 105, Average |
+| 40–54 | 95, Average |
+| 0–39 | 80, Developing |
 
----
+These are the floors of the bands the old page used before it added a random 0–4 or 0–7. The percentile is the normal-curve position of that lookup (mean 100, SD 15), not a ranking of people who took the quiz.
 
-## Step 4 — Set Up Stripe Webhook
+The score response includes the correct option for the questions just attempted, so the review panel can render. The key is not in the HTML or the JavaScript.
 
-The webhook lets Stripe notify your server when a payment succeeds.
+## Environment variables
 
-1. In the Stripe Dashboard, go to **Developers → Webhooks**
-2. Click **Add endpoint**
-3. Set the URL to:
-   ```
-   https://YOUR-RAILWAY-URL.up.railway.app/webhook
-   ```
-4. Under **Select events**, choose:
-   - `payment_intent.succeeded`
-   - `payment_intent.payment_failed`
-5. Click **Add endpoint**
-6. Copy the **Signing secret** (starts with `whsec_...`)
-7. Add it to Railway's environment variables:
-   ```
-   STRIPE_WEBHOOK_SECRET=whsec_YOUR_SECRET_HERE
-   ```
+Copy `.env.example` to `.env` locally, and set the same names on Railway. Do not commit `.env`.
 
----
+| Variable | Required | Used for |
+|---|---|---|
+| `STRIPE_SECRET_KEY` | For payments | Stripe secret key, `sk_test_…` or `sk_live_…` |
+| `STRIPE_WEBHOOK_SECRET` | For `POST /webhook` | Signing secret, `whsec_…` |
+| `PORT` | No | Defaults to 3001. Railway sets this. |
+| `FRONTEND_URL` | No | Extra CORS origins, comma-separated. `https://mindmetric.app` and localhost are already allowed. |
+| `MAILCHIMP_API_KEY` | For the results email via Mailchimp | Mailchimp API key |
+| `MAILCHIMP_SERVER_PREFIX` | With the key | The `us21` style prefix from the API key |
+| `MAILCHIMP_AUDIENCE_ID` | With the key | Audience / list id |
+| `LEADS_WEBHOOK_URL` | Alternative for results, and the contact fallback | Any URL that accepts a JSON POST |
+| `LEADS_WEBHOOK_SECRET` | No | Sent as `Authorization: Bearer …` |
+| `CONTACT_WEBHOOK_URL` | For the contact form | Preferred inbox for contact messages |
+| `CONTACT_WEBHOOK_SECRET` | No | Bearer token for the contact webhook |
 
-## Step 5 — Connect Your Frontend
+The results form uses Mailchimp when all three Mailchimp variables are set. Otherwise it POSTs to `LEADS_WEBHOOK_URL`. The contact form POSTs to `CONTACT_WEBHOOK_URL`, or to `LEADS_WEBHOOK_URL` if that is the one you set. If neither destination is configured, the form shows the server's error and does not pretend the message was sent.
 
-In your `iq-test.html` file, update this line at the top of the `<script>` section:
+The publishable key (`pk_…`) is not a secret. It lives in `site/js/config.js` because the browser has to have it. Swap it there if you rotate the Stripe account.
 
-```javascript
-const BACKEND_URL = 'https://YOUR-RAILWAY-URL.up.railway.app';
-```
-
-Also replace the Stripe publishable key:
-```javascript
-const STRIPE_KEY = 'pk_live_YOUR_PUBLISHABLE_KEY';
-```
-
----
-
-## API Endpoints
-
-### `GET /`
-Health check.
-
-### `POST /create-payment-intent`
-Creates a Stripe PaymentIntent for the given test type.
-
-**Request body:**
-```json
-{
-  "testType": "professional",
-  "email": "user@example.com"
-}
-```
-
-**Response:**
-```json
-{
-  "clientSecret": "pi_xxx_secret_xxx",
-  "amount": 300,
-  "testType": "professional"
-}
-```
-
-### `GET /verify-payment?paymentIntentId=pi_xxx`
-Verifies a payment was successful.
-
-**Response:**
-```json
-{
-  "status": "succeeded",
-  "testType": "elite",
-  "paid": true
-}
-```
-
-### `POST /webhook`
-Stripe webhook endpoint. Do not call this directly.
-
----
-
-## Prices
-
-| Test | Amount |
-|------|--------|
-| Professional | $3.00 |
-| Elite | $5.00 |
-
-To change prices, edit the `PRICES` object in `src/server.js`.
-
----
-
-## Test Cards (Stripe Test Mode)
-
-Use these card numbers to test payments without real money:
+Stripe test cards, while `STRIPE_SECRET_KEY` is a test key:
 
 | Card | Number |
-|------|--------|
-| ✅ Success | `4242 4242 4242 4242` |
-| ❌ Declined | `4000 0000 0000 0002` |
-| 🔐 3D Secure | `4000 0025 0000 3155` |
+|---|---|
+| Success | `4242 4242 4242 4242` |
+| Declined | `4000 0000 0000 0002` |
 
-Use any future expiry date and any 3-digit CVC.
+Any future expiry, any 3-digit CVC.
 
----
+## Deploy
 
-## Going Live Checklist
+Nothing in this repo deploys itself. Merging the pull request does not update Netlify or Railway.
 
-- [ ] Swap `sk_test_` → `sk_live_` in Railway env vars
-- [ ] Swap `pk_test_` → `pk_live_` in `iq-test.html`
-- [ ] Update webhook URL to production endpoint
-- [ ] Set `FRONTEND_URL` to your real frontend domain
-- [ ] Test a real $0.50 payment to confirm everything works
+### Website (Netlify)
+
+The live site is a manual publish today. Two ways to publish this folder:
+
+**Drag and drop.** In Netlify: Deploys → Deploy manually, and drop the `site/` folder (the folder itself, so `index.html` is at the site root). `netlify.toml` is not included in that upload, so the redirects for `/how` and `/worldmap` will not exist unless you also connect the repo. Add the custom domain `mindmetric.app` if it is not already on that site.
+
+**Connect the repo.** In Netlify: Add site → Import from Git → this repository. The build command is empty and the publish directory is `site`, from `netlify.toml`. Netlify will publish on every push to the production branch you choose. Point `mindmetric.app` at that site when you are ready to replace the current upload.
+
+After either publish, confirm `site/js/config.js` still has `apiBase` set to `https://mindmetric.up.railway.app` and the Stripe publishable key you intend to charge with.
+
+### API (Railway)
+
+The running API is https://mindmetric.up.railway.app . Redeploy only when you want these server changes in production:
+
+1. Railway project → the MindMetric service → deploy this repository (or push the branch Railway is tracking).
+2. Start command: `npm start`. Do not use `node server.js`; that file is gone.
+3. Variables: set everything in the table above that you actually use. At minimum `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` if payments should keep working.
+4. Stripe webhook endpoint: `https://mindmetric.up.railway.app/webhook`, events `payment_intent.succeeded` and `payment_intent.payment_failed`.
+
+`https://mindmetric-backend.up.railway.app` is not the live service. It returns Railway's "Application not found".
+
+## Legal text
+
+The live page had two privacy policies and two terms. The second terms page was cut off mid-word (`font-siz`) in section 8. The pages now in `site/privacy/` and `site/terms/` are one copy of each.
+
+- Privacy keeps the longer draft and states what the new server actually does: answers are sent for scoring and not stored, and Stripe is not loaded until a pay click.
+- Terms keep the complete sentences from both drafts. Neither draft named a governing country, so none was added.
+- The contact addresses `privacy@mindmetric.app` and `support@mindmetric.app` were already on the live page, hidden by Cloudflare's email obfuscation.
+- The footer legal name and address are a TODO. They were not on the live page.
